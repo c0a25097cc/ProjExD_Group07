@@ -185,6 +185,7 @@ class EscapeGame:
         self.sub_font = pg.font.Font(None, 36)
         self.state = "TITLE"
         self.clock = pg.time.Clock()
+        self.cnt = 0
         
         # 画面解像度を現在のマップサイズに合わせる
         self.update_screen_size()
@@ -289,8 +290,10 @@ class EscapeGame:
             sub = self.sub_font.render("Press SPACE to Start", True, (200, 200, 200))
             self.screen.blit(txt, (width // 2 - 200, height // 2 - 50))
             self.screen.blit(sub, (width // 2 - 135, height // 2 + 30))
+            self.cnt = 0
 
         elif self.state == "PLAYING":
+            self.cnt += 1
             self.game_map.draw(self.screen)
             self.player.draw(self.screen)
 

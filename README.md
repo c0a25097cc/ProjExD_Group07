@@ -273,6 +273,8 @@ game.game_map.set_grid(map_data_b)
 | `reset_game` | `new_grid: list[list[str]] \| None` | `None` | ゲーム状態を初期化 |
 | `update_screen_size` | なし | `None` | マップサイズに合わせてウィンドウを調整 |
 
+なお、`self.cnt` は `PLAYING` 中のフレーム数の累計を示す。 `TITLE` でリセットされる。
+
 #### ゲーム状態
 
 ゲームの進行状況は、以下の状態によって管理されます。

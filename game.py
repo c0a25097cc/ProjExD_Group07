@@ -210,6 +210,7 @@ class EscapeGame:
         """
         if new_grid is not None:
             self.change_map(new_grid)
+        self.cnt = 0
             
         # スタート位置 (S) を探してプレイヤーを配置
         grid = self.game_map.get_map()

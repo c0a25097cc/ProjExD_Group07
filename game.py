@@ -163,6 +163,75 @@ class Player:
             pg.draw.circle(screen, (230, 50, 50), (center_x, center_y), TILE_SIZE // 3)
 
 
+class DarknessEffect:
+    """
+    プレイヤーの周囲以外を暗くするクラス
+    """
+    def __init__(self, radius = 100, max_alpha = 255, duration_ms = None):
+        self.radius = radius
+        self.max_alpha = max_alpha
+        self.duration_ms = duration_ms
+
+        self.is_active = False
+        self.end_time = 0
+
+        self.mask = self._create_light_mask()
+
+    def _create_light_mask(self):
+        """グラデーション画像の作成"""
+        size = self.radius * 2
+        mask = pg.Surface((size, size), pg.SRCALPHA) ##pg.SRCALPHAでピクセルごとに透明度の設定
+        mask.fill((0, 0, 0, self.max_alpha))
+
+        for r in range(self.radius, 0, -2):  ##外から内へ2ピクセル刻みの円形グラデーション
+            ratio = r / self.radius
+            alpha = int(self.max_alpha * (ratio ** 2))
+            pg.draw.circle(mask, (0, 0, 0, alpha), (self.radius, self.radius), r)
+
+        return mask
+
+    def trigger(self, now_ms):
+        """
+        暗闇状態の開始(延長、上書き)
+        時間制限を設けるとき用の判別コードつき
+        """
+        self.is_active = True
+        if self.duration_ms is not None:
+            self.end_time = now_ms + self.duration_ms
+
+    def update(self, now_ms):
+        """時間経過による暗闇状態の解除"""
+        if self.is_active and self.duration_ms is not None: ##self.is_activeがTrueかつself.duration_msがNone(時間制限なし)でないとき
+            if now_ms >= self.end_time:
+                self.is_active = False
+
+    def clear(self):
+        """ゲームクリア時"""
+        self.is_active = False
+        self.end_time = 0
+
+    def draw(self, surface: pg.Surface, center_pos: tuple[int, int]):
+        """プレイヤー付近以外を暗闇状態にする"""
+        if self.is_active == False:
+            return 
+
+        mask_rect = self.mask.get_rect(center = center_pos)
+        w, h = surface.get_size()
+
+        rects = [
+            pg.Rect(0, 0, w, max(0, mask_rect.top)),
+            pg.Rect(0, mask_rect.bottom, w, max(0, h - mask_rect.bottom)),
+            pg.Rect(0, mask_rect.top, max(0, mask_rect.left), mask_rect.height),
+            pg.Rect(mask_rect.right, mask_rect.top, max(0, w - mask_rect.right), mask_rect.height)
+        ] ##self.rect周辺を4つの長方形としてrectを生成
+
+        for r in rects:  ##生成したrectの加工
+            if r.width > 0 and r.height > 0:
+                pg.draw.rect(surface, (0, 0, 0), r)
+
+        surface.blit(self.mask, mask_rect.topleft)
+
+    
 class EscapeGame:
     """ゲーム全体の管理および柔軟なマップ切り替え・リセットを統括するクラス"""
     def __init__(self, default_grid: list[list[str]] | None = None):
@@ -181,6 +250,7 @@ class EscapeGame:
         
         self.game_map = Map(default_grid)
         self.player = Player()
+        self.darkness = DarknessEffect()
         self.font = pg.font.Font(None, 60)
         self.sub_font = pg.font.Font(None, 36)
         self.state = "TITLE"
@@ -211,6 +281,7 @@ class EscapeGame:
         if new_grid is not None:
             self.change_map(new_grid)
         self.cnt = 0
+        self.darkness.trigger(pg.time.get_ticks())
             
         # スタート位置 (S) を探してプレイヤーを配置
         grid = self.game_map.get_map()
@@ -234,10 +305,12 @@ class EscapeGame:
 
     def game_over(self) -> None:
         """【復元】ゲームオーバー処理"""
+        self.darkness.clear()
         self.state = "GAMEOVER"
 
     def game_clear(self) -> None:
         """ゲームクリア処理"""
+        self.darkness.clear()
         self.state = "CLEAR"
 
     def get_player_tile_code(self) -> str:
@@ -248,6 +321,7 @@ class EscapeGame:
     def update(self) -> None:
         """状態更新および判定関数"""
         if self.state == "PLAYING":
+            self.darkness.update(pg.time.get_ticks())
             if self.get_player_tile_code() == "G":
                 self.game_clear()
 
@@ -297,6 +371,9 @@ class EscapeGame:
             self.cnt += 1
             self.game_map.draw(self.screen)
             self.player.draw(self.screen)
+            px, py = self.player.get_pos()
+            center = (px * TILE_SIZE + TILE_SIZE // 2, py * TILE_SIZE + TILE_SIZE // 2)
+            self.darkness.draw(self.screen, center)
 
         elif self.state == "GAMEOVER":
             txt = self.font.render("GAME OVER", True, (255, 50, 50))

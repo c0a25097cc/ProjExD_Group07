@@ -1,5 +1,7 @@
+import copy
 import os
 import sys
+import random
 import pygame as pg
 
 # カレントディレクトリの設定
@@ -163,6 +165,75 @@ class Player:
             pg.draw.circle(screen, (230, 50, 50), (center_x, center_y), TILE_SIZE // 3)
 
 
+class Maze:
+    """
+    迷路に関連したクラス
+    """
+
+    def __main__(self):
+        pass
+
+    def create_maze(self, maps: list[list[str]]) -> list[list[str]]:
+        """
+        迷路生成の関数（壁伸ばし法による）
+        引数: maps マップのリストを list[list[str]]で受け取る
+        戻り値: 生成したマップの list[list[str]]を返す
+        """
+        map = copy.deepcopy(maps)
+
+        h = len(map)
+        w = len(map[0])
+
+        start_p = []
+                
+        # '#'がある場所を起点の候補にする
+        for i in range(0, h, 2):
+            for j in range(0, w, 2):
+                if map[i][j] == '#':
+                    start_p.append((i, j))
+
+        # 候補がある限り繰り返す
+        while len(start_p) > 0:
+            # ランダムに起点を選択
+            i, j = random.choice(start_p)
+            
+            # 進める方向（2マス先まで空白である方向）を探して方向基準リストに格納
+            dt = []
+            # 下
+            if i + 2 < h:
+                if map[i + 1][j] == '0' and map[i + 2][j] == '0':
+                    dt.append((1, 0))
+            # 上
+            if i - 2 >= 0:
+                if map[i - 1][j] == '0' and map[i - 2][j] == '0':
+                    dt.append((-1, 0))
+            # 右
+            if j + 2 < w:
+                if map[i][j + 1] == '0' and map[i][j + 2] == '0':
+                    dt.append((0, 1))
+            # 左
+            if j - 2 >= 0:
+                if map[i][j - 1] == '0' and map[i][j - 2] == '0':
+                    dt.append((0, -1))
+
+            # 伸ばせない場合は候補を外す．ランダムで候補を回しなおす
+            if len(dt) == 0:
+                start_p.remove((i, j))
+                continue
+
+            # 方向基準リストからランダムに選定して，２マス分を壁にする
+            di, dj = random.choice(dt)
+            map[i + di][j + dj] = '#'
+            ni = i + di * 2
+            nj = j + dj * 2
+            map[ni][nj] = '#'
+
+            #移動先に新しい壁が出来たので，その壁を候補にする
+            start_p.append((ni, nj))
+
+        return map
+
+
 class EscapeGame:
     """ゲーム全体の管理および柔軟なマップ切り替え・リセットを統括するクラス"""
     def __init__(self, default_grid: list[list[str]] | None = None):
@@ -171,14 +242,23 @@ class EscapeGame:
         if default_grid is None:
             default_grid = [
                 ["#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#"],
-                ["#", "S", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "G", "#"],
+                ["#", "S", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#"],
                 ["#", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#"],
                 ["#", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#"],
                 ["#", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#"],
                 ["#", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#"],
+                ["#", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#"],
+                ["#", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#"],
+                ["#", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#"],
+                ["#", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#"],
+                ["#", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#"],
+                ["#", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#"],
+                ["#", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "#"],
+                ["#", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "G", "#"],
                 ["#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#"],
             ]
-        
+
+        self.default_grid = default_grid
         self.game_map = Map(default_grid)
         self.player = Player()
         self.font = pg.font.Font(None, 60)
@@ -186,6 +266,8 @@ class EscapeGame:
         self.state = "TITLE"
         self.clock = pg.time.Clock()
         self.cnt = 0
+
+        self.maze = Maze()
         
         # 画面解像度を現在のマップサイズに合わせる
         self.update_screen_size()
@@ -214,6 +296,7 @@ class EscapeGame:
             
         # スタート位置 (S) を探してプレイヤーを配置
         grid = self.game_map.get_map()
+        self.game_map.set_grid(self.maze.create_maze(self.default_grid))
         start_found = False
         for y, row in enumerate(grid):
             for x, code in enumerate(row):
